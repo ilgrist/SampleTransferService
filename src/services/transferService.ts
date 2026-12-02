@@ -13,8 +13,30 @@ export interface TransferService {
   listTransfers(): Transfer[];
 }
 
+const AGOROT_PER_SHEKEL = 100;
+const ISO_DATE_LENGTH = "YYYY-MM-DD".length;
+
+function dayKey(date: Date): string {
+  return date.toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+function formatShekels(agorot: number): string {
+  const shekels = Math.trunc(agorot / AGOROT_PER_SHEKEL).toLocaleString("en-US");
+  const rest = String(agorot % AGOROT_PER_SHEKEL).padStart(2, "0");
+  return `₪${shekels}.${rest}`;
+}
+
 export function createTransferService(store: Store, clock: Clock = systemClock): TransferService {
   let nextId = store.transfers.length + 1;
+
+  function approvedTodayAgorot(customerId: string, now: Date): number {
+    const today = dayKey(now);
+    return store.transfers
+      .filter((t) => t.status === "APPROVED")
+      .filter((t) => store.accounts.get(t.fromAccountId)?.customerId === customerId)
+      .filter((t) => dayKey(new Date(t.createdAt)) === today)
+      .reduce((sum, t) => sum + t.amountAgorot, 0);
+  }
 
   function createTransfer(input: CreateTransferInput): Transfer {
     const { fromAccountId, toAccountId, amountAgorot } = input;
@@ -47,6 +69,24 @@ export function createTransferService(store: Store, clock: Clock = systemClock):
       });
     }
 
+    const customer = store.customers.get(from.customerId);
+    if (!customer) {
+      throw new AppError(404, "CUSTOMER_NOT_FOUND", `Customer ${from.customerId} not found.`, {
+        customerId: from.customerId,
+      });
+    }
+
+    const now = clock.now();
+    const remainingAgorot = Math.max(0, customer.dailyLimitAgorot - approvedTodayAgorot(customer.id, now));
+    if (amountAgorot > remainingAgorot) {
+      throw new AppError(
+        422,
+        "DAILY_LIMIT_EXCEEDED",
+        `This transfer exceeds your daily limit. You have ${formatShekels(remainingAgorot)} left today.`,
+        { remainingAgorot },
+      );
+    }
+
     from.balanceAgorot -= amountAgorot;
     to.balanceAgorot += amountAgorot;
 
@@ -56,7 +96,7 @@ export function createTransferService(store: Store, clock: Clock = systemClock):
       toAccountId,
       amountAgorot,
       status: "APPROVED",
-      createdAt: clock.now().toISOString(),
+      createdAt: now.toISOString(),
     };
     store.transfers.push(transfer);
     return transfer;
