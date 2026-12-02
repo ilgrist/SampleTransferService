@@ -14,10 +14,18 @@ export interface TransferService {
 }
 
 const AGOROT_PER_SHEKEL = 100;
-const ISO_DATE_LENGTH = "YYYY-MM-DD".length;
+const LIMIT_TIME_ZONE = "Asia/Jerusalem";
+
+// en-CA formats dates as YYYY-MM-DD.
+const limitDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: LIMIT_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 function dayKey(date: Date): string {
-  return date.toISOString().slice(0, ISO_DATE_LENGTH);
+  return limitDayFormat.format(date);
 }
 
 function formatShekels(agorot: number): string {

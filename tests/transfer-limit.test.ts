@@ -36,7 +36,7 @@ describe("POST /transfers daily limit", () => {
     expect(body.error.code).toBe("DAILY_LIMIT_EXCEEDED");
   });
 
-  it.skip("resets at midnight Israel time", async () => {
+  it("resets at midnight Israel time", async () => {
     now = new Date("2026-12-02T21:50:00Z"); // 23:50 on Dec 2, Asia/Jerusalem (UTC+2)
     const first = await postTransfer(server.baseUrl, {
       fromAccountId: "ACC-1001-01",
@@ -56,7 +56,7 @@ describe("POST /transfers daily limit", () => {
     expect(body.status).toBe("APPROVED");
   });
 
-  it.skip("blocked transfers don't count", async () => {
+  it("blocked transfers don't count", async () => {
     const blocked = await postTransfer(server.baseUrl, {
       fromAccountId: "ACC-1001-01",
       toAccountId: "ACC-2002-01",

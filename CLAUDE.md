@@ -2,6 +2,7 @@
 
 ## Domain
 - Money is always an integer in agorot. Never use floating point for amounts.
+- Daily limits reset at midnight Israel time (Asia/Jerusalem), not UTC.
 
 ## Code
 - Errors go through AppError, with a stable error code such as DAILY_LIMIT_EXCEEDED.
